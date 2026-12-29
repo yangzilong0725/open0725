@@ -1,0 +1,51 @@
+name: Free runners smoke test
+
+on:
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - name: Show machine specs (Linux/macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          echo "OS: $RUNNER_OS"
+          uname -a
+          echo "CPU cores: $(getconf _NPROCESSORS_ONLN 2>/dev/null || sysctl -n hw.ncpu)"
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            sysctl -n machdep.cpu.brand_string
+            echo "Memory bytes: $(sysctl -n hw.memsize)"
+          else
+            nproc
+            free -h
+          fi
+          df -h
+
+      - name: Show machine specs (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Write-Output "OS: $env:RUNNER_OS"
+          Get-CimInstance Win32_Processor | Select-Object Name, NumberOfCores, NumberOfLogicalProcessors
+          Get-CimInstance Win32_ComputerSystem | Select-Object TotalPhysicalMemory
+          Get-PSDrive C
+
+      - name: Create artifact
+        shell: bash
+        run: |
+          mkdir -p out
+          echo "runner=$RUNNER_OS" > out/info.txt
+          date -u >> out/info.txt
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: info-${{ matrix.os }}
+          path: out/info.txt
